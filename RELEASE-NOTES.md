@@ -1,5 +1,14 @@
 # Dhikr Capsule for Windows — v1.3.2
 
+## 1.4.0
+- Design system: every color now comes from theme tokens; Dark and Light themes, plus Follow-Windows mode, switchable from Settings.
+- Prayer tracking: mark each prayer prayed and the capsule keeps a daily streak, shown in the expanded panel.
+- Qibla: a small compass arrow in the expanded panel points toward the Kaaba from your saved location.
+- Prayer alerts, per prayer: warn 5-30 minutes before, pick which of the five prayers alert you, optional soft chime at prayer time.
+- Reduced motion option (also follows the Windows setting) calms the mascot, bubbles and shakes.
+- First run now greets you with a short welcome from the crescent mascot.
+- Settings window is scrollable and groups the new options.
+
 A small Windows widget that keeps the time, the next prayer and a gentle dhikr reminder in a living crescent capsule.
 
 ## What is new in 1.3.2

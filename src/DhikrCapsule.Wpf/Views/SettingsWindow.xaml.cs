@@ -23,6 +23,18 @@ public partial class SettingsWindow : Window
         Clock24Box.IsChecked = current.Clock24Hours;
         AutoUpdatesBox.IsChecked = current.AutoCheckUpdates;
         LanguageBox.SelectedIndex = string.Equals(current.Language, "ar", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        var theme = CapsuleTheme.Normalize(current.Theme);
+        foreach (ComboBoxItem entry in ThemeBox.Items)
+            if ((entry.Tag?.ToString() ?? CapsuleTheme.Dark) == theme) { ThemeBox.SelectedItem = entry; break; }
+        foreach (ComboBoxItem entry in NotifyBeforeBox.Items)
+            if (int.TryParse(entry.Tag?.ToString(), out var minutes) && minutes == Math.Clamp(current.NotifyBeforeMinutes, 5, 30)) { NotifyBeforeBox.SelectedItem = entry; break; }
+        SoundAtPrayerBox.IsChecked = current.SoundAtPrayer;
+        AlertFajrBox.IsChecked = current.AlertFajr;
+        AlertDhuhrBox.IsChecked = current.AlertDhuhr;
+        AlertAsrBox.IsChecked = current.AlertAsr;
+        AlertMaghribBox.IsChecked = current.AlertMaghrib;
+        AlertIshaBox.IsChecked = current.AlertIsha;
+        ReduceMotionBox.IsChecked = current.ReduceMotion;
         var mode = DisplayModes.Normalize(current.DisplayMode);
         foreach (ComboBoxItem entry in DisplayModeBox.Items)
             if ((entry.Tag?.ToString() ?? "desktop") == mode) { DisplayModeBox.SelectedItem = entry; break; }
@@ -45,6 +57,19 @@ public partial class SettingsWindow : Window
         LatitudeLabel.Text = arabic ? "خط العرض (من ‎−90 إلى 90)" : "Latitude (−90 to 90)";
         LongitudeLabel.Text = arabic ? "خط الطول (من ‎−180 إلى 180)" : "Longitude (−180 to 180)";
         LanguageLabel.Text = arabic ? "لغة الواجهة" : "Interface language";
+        ThemeLabel.Text = arabic ? "السمة" : "Theme";
+        ((ComboBoxItem)ThemeBox.Items[0]).Content = arabic ? "داكنة" : "Dark";
+        ((ComboBoxItem)ThemeBox.Items[1]).Content = arabic ? "فاتحة" : "Light";
+        ((ComboBoxItem)ThemeBox.Items[2]).Content = arabic ? "حسب نظام Windows" : "Follow Windows";
+        AlertsTitleText.Text = arabic ? "تنبيهات الصلاة" : "Prayer alerts";
+        NotifyBeforeLabel.Text = arabic ? "نبّهني قبل الصلاة بهذه الدقائق" : "Warn me this many minutes before";
+        SoundAtPrayerBox.Content = arabic ? "رنّة هادئة عند دخول وقت الصلاة" : "Play a soft chime at prayer time";
+        AlertFajrBox.Content = arabic ? "الفجر" : "Fajr";
+        AlertDhuhrBox.Content = arabic ? "الظهر" : "Dhuhr";
+        AlertAsrBox.Content = arabic ? "العصر" : "Asr";
+        AlertMaghribBox.Content = arabic ? "المغرب" : "Maghrib";
+        AlertIshaBox.Content = arabic ? "العشاء" : "Isha";
+        ReduceMotionBox.Content = arabic ? "تقليل الحركة (تهدئة التميمة، وتتبع إعداد Windows)" : "Reduce motion (calm mascot, also follows Windows)";
         DisplayModeLabel.Text = arabic ? "مكان ظهور الكبسولة" : "Show the capsule";
         ((ComboBoxItem)DisplayModeBox.Items[0]).Content = arabic ? "على سطح المكتب فقط" : "On the desktop only";
         ((ComboBoxItem)DisplayModeBox.Items[1]).Content = arabic ? "كشريط يختفي أعلى الشاشة ويظهر عند مرور المؤشر" : "As a dock (hides at the top edge)";
@@ -128,6 +153,18 @@ public partial class SettingsWindow : Window
             AutoCheckUpdates = AutoUpdatesBox.IsChecked == true,
             DisplayMode = (DisplayModeBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "desktop",
             Clock24Hours = Clock24Box.IsChecked == true,
+            Theme = (ThemeBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? CapsuleTheme.Dark,
+            NotifyBeforeMinutes = int.TryParse((NotifyBeforeBox.SelectedItem as ComboBoxItem)?.Tag?.ToString(), out var notify) ? notify : 15,
+            SoundAtPrayer = SoundAtPrayerBox.IsChecked == true,
+            AlertFajr = AlertFajrBox.IsChecked == true,
+            AlertDhuhr = AlertDhuhrBox.IsChecked == true,
+            AlertAsr = AlertAsrBox.IsChecked == true,
+            AlertMaghrib = AlertMaghribBox.IsChecked == true,
+            AlertIsha = AlertIshaBox.IsChecked == true,
+            ReduceMotion = ReduceMotionBox.IsChecked == true,
+            PositionLeft = _current.PositionLeft,
+            PositionTop = _current.PositionTop,
+            Welcomed = _current.Welcomed,
         };
         DialogResult = true;
     }

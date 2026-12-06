@@ -4,9 +4,10 @@
              StartupUri="MainWindow.xaml"
              ShutdownMode="OnMainWindowClose">
   <Application.Resources>
-    <SolidColorBrush x:Key="CapsuleBlack" Color="#FF000000" />
-    <SolidColorBrush x:Key="CapsuleEmerald" Color="#FF36C39A" />
-    <SolidColorBrush x:Key="CapsuleGold" Color="#FFE6C778" />
-    <SolidColorBrush x:Key="CapsuleMuted" Color="#FF8F9894" />
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Themes/DarkTheme.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
   </Application.Resources>
 </Application>

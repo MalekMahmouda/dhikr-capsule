@@ -1,0 +1,41 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <LinearGradientBrush x:Key="CapsuleBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#FFFFFDF8" Offset="0" />
+    <GradientStop Color="#FFF6EEDF" Offset="1" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="CapsuleBorderBrush" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#FFB08D4A" Offset="0" />
+    <GradientStop Color="#FF177A5A" Offset="0.55" />
+    <GradientStop Color="#FF7A5B23" Offset="1" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="BubbleBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#FFFFF6E0" Offset="0" />
+    <GradientStop Color="#FFFBEBC8" Offset="1" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="BubbleBorderBrush" StartPoint="0,0" EndPoint="1,0">
+    <GradientStop Color="#FFB08D4A" Offset="0" />
+    <GradientStop Color="#FFD8CBB0" Offset="1" />
+  </LinearGradientBrush>
+  <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FF2E2A22" />
+  <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FF57503F" />
+  <SolidColorBrush x:Key="TextMutedBrush" Color="#FF7D7565" />
+  <SolidColorBrush x:Key="TextFaintBrush" Color="#FFA79E8A" />
+  <SolidColorBrush x:Key="AccentGoldBrush" Color="#FF7A5B23" />
+  <SolidColorBrush x:Key="AccentGoldDeepBrush" Color="#FF7A5B23" />
+  <SolidColorBrush x:Key="AccentGoldBorderBrush" Color="#FFB08D4A" />
+  <SolidColorBrush x:Key="AccentGreenBrush" Color="#FF177A5A" />
+  <SolidColorBrush x:Key="AccentAmberBrush" Color="#FFB0720F" />
+  <SolidColorBrush x:Key="ButtonBackgroundBrush" Color="#FFFFFFFF" />
+  <SolidColorBrush x:Key="ButtonBorderBrush" Color="#FFD8CBB0" />
+  <SolidColorBrush x:Key="ButtonHoverBackgroundBrush" Color="#FFF3E9D5" />
+  <SolidColorBrush x:Key="ButtonHoverBorderBrush" Color="#FF7A5B23" />
+  <SolidColorBrush x:Key="PanelBackgroundBrush" Color="#FFFFFFFF" />
+  <SolidColorBrush x:Key="PanelBorderBrush" Color="#FFE3D9C2" />
+  <SolidColorBrush x:Key="TileHighlightBackgroundBrush" Color="#FFF3E9CF" />
+  <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#FFFBF8F0" />
+  <SolidColorBrush x:Key="InputBackgroundBrush" Color="#FFFFFFFF" />
+  <SolidColorBrush x:Key="InputBorderBrush" Color="#FFD8CBB0" />
+  <SolidColorBrush x:Key="ActionButtonBackgroundBrush" Color="#FF177A5A" />
+  <SolidColorBrush x:Key="ActionButtonBorderBrush" Color="#FF0F5C43" />
+</ResourceDictionary>

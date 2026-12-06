@@ -198,21 +198,26 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </Border>
-        <DockPanel Margin="1,8,1,0" LastChildFill="True">
-          <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
-            <TextBlock x:Name="LocationText" Text="Riyadh, Saudi Arabia" Foreground="#FFC9CFC9" FontSize="10" />
+        <Grid Margin="1,8,1,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <StackPanel Grid.Column="0" VerticalAlignment="Center">
+            <TextBlock x:Name="LocationText" Text="Riyadh, Saudi Arabia" Foreground="#FFC9CFC9" FontSize="10"
+                       TextTrimming="CharacterEllipsis" />
             <TextBlock x:Name="MethodText" Text="Umm al-Qura · Shafi'i Asr" Foreground="#FF6E7972" FontSize="8"
-                       Margin="0,2,0,0" />
+                       Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
           </StackPanel>
-          <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
+          <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
             <Button x:Name="SettingsButton" Style="{StaticResource CapsuleButton}" Content="Settings"
                     Margin="4,0,0,0" Click="SettingsButton_Click" />
             <Button x:Name="SnoozeButton" Style="{StaticResource CapsuleButton}" Content="Snooze 10m"
                     Margin="4,0,0,0" Click="SnoozeButton_Click" />
-            <Button x:Name="ExitButton" Style="{StaticResource CapsuleButton}" Content="×"
-                    Padding="9,4" Margin="4,0,0,0" ToolTip="Exit Dhikr Capsule" Click="ExitButton_Click" />
+            <Button x:Name="ExitButton" Style="{StaticResource CapsuleButton}" Content="✕"
+                    Padding="8,3" Margin="4,0,0,0" FontSize="12" ToolTip="Exit Dhikr Capsule" Click="ExitButton_Click" />
           </StackPanel>
-        </DockPanel>
+        </Grid>
       </StackPanel>
     </Grid>
   </Border>

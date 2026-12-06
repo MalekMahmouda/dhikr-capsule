@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using DhikrCapsule.Core;
 using DhikrCapsule.Wpf.Models;
@@ -36,6 +37,9 @@ public partial class MainWindow : Window
     private bool _isLoaded;
     private bool _updateCheckRunning;
     private bool _updateInstalling;
+    private const double DockPeekPixels = 6;
+    private bool _dockHidden;
+    private readonly DispatcherTimer _dockHideTimer = new() { Interval = TimeSpan.FromSeconds(20) };
     private DateTime _lastUpdateCheck = DateTime.MinValue;
     private UpdateInfo? _availableUpdate;
     private CapsuleState _state = CapsuleState.Calm;
@@ -50,6 +54,11 @@ public partial class MainWindow : Window
         _clockTimer.Tick += ClockTimer_Tick;
         _blinkTimer.Tick += (_, _) => { if (_state == CapsuleState.Calm) Blink(); };
         _blinkTimer.Start();
+        _dockHideTimer.Tick += (_, _) =>
+        {
+            if (IsDockMode && !_dockHidden && !_isExpanded && !_dialogOpen && !IsMouseOver)
+                HideDock(animate: true);
+        };
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
@@ -57,7 +66,7 @@ public partial class MainWindow : Window
         _settings = SettingsStore.Load();
         _isLoaded = true;
         ApplyLocalization();
-        PositionAtTopCenter(Width);
+        ApplyDisplayMode();
         RefreshPrayerData(DateTime.Now, markPastCheckIns: true);
         UpdateClockAndPrayer(DateTime.Now);
         BuildContextMenu();
@@ -217,6 +226,12 @@ public partial class MainWindow : Window
                 LeftBrow.Visibility = RightBrow.Visibility = Visibility.Collapsed;
                 StateHintText.Text = _settings.Language == "ar" ? "الصلاة قريبة · انتباه" : "PRAYER SOON · EYES OPEN";
                 StateHintText.Visibility = Visibility.Visible;
+                if (IsDockMode && _dockHidden)
+                {
+                    RevealDock(animate: true);
+                    _dockHideTimer.Stop();
+                    _dockHideTimer.Start();
+                }
                 break;
             case CapsuleState.Angry:
                 EyeLeft.Width = EyeRight.Width = 5.0;
@@ -252,6 +267,7 @@ public partial class MainWindow : Window
     private void Window_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
     {
         if (!_isLoaded || _isExpanded) return;
+        if (IsDockMode && _dockHidden) RevealDock(animate: true);
         _isExpanded = true;
         ExpandedPanel.Visibility = Visibility.Visible;
         ExpandedPanel.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(190)));
@@ -264,6 +280,7 @@ public partial class MainWindow : Window
         _isExpanded = false;
         ExpandedPanel.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(120)));
         AnimateWindow(expanded: false);
+        if (IsDockMode) HideDock(animate: true);
     }
 
     private void AnimateWindow(bool expanded)
@@ -282,6 +299,89 @@ public partial class MainWindow : Window
             hide.Tick += (_, _) => { hide.Stop(); if (!_isExpanded) ExpandedPanel.Visibility = Visibility.Collapsed; };
             hide.Start();
         }
+    }
+
+    private bool IsDockMode => DisplayModes.Normalize(_settings.DisplayMode) == DisplayModes.Dock;
+
+    private void ApplyDisplayMode()
+    {
+        var hwnd = new WindowInteropHelper(this).EnsureHandle();
+        switch (DisplayModes.Normalize(_settings.DisplayMode))
+        {
+            case DisplayModes.Desktop:
+                // Default: the capsule lives on the desktop itself, behind every window.
+                _dockHideTimer.Stop();
+                _dockHidden = false;
+                Topmost = false;
+                PinToDesktop(hwnd);
+                PositionAtTopCenter(Width);
+                break;
+            case DisplayModes.Dock:
+                // Dock: rest hidden at the top edge with a thin sliver showing.
+                UnpinFromDesktop(hwnd);
+                Topmost = true;
+                PositionAtTopCenter(Width);
+                HideDock(animate: false);
+                break;
+            default:
+                // Legacy: floats above all windows.
+                UnpinFromDesktop(hwnd);
+                _dockHideTimer.Stop();
+                _dockHidden = false;
+                Topmost = true;
+                PositionAtTopCenter(Width);
+                break;
+        }
+    }
+
+    private void RevealDock(bool animate)
+    {
+        _dockHidden = false;
+        _dockHideTimer.Stop();
+        var top = SystemParameters.WorkArea.Top;
+        if (animate)
+            BeginAnimation(TopProperty, new DoubleAnimation(top, TimeSpan.FromMilliseconds(230)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        else
+            Top = top;
+    }
+
+    private void HideDock(bool animate)
+    {
+        _dockHidden = true;
+        // Hide against the collapsed height so a concurrent collapse animation still ends on a 6 px sliver.
+        var top = SystemParameters.WorkArea.Top - (82.0 - DockPeekPixels);
+        if (animate)
+            BeginAnimation(TopProperty, new DoubleAnimation(top, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } });
+        else
+            Top = top;
+    }
+
+    private void PinToDesktop(IntPtr hwnd)
+    {
+        // Parenting to the desktop layer keeps the capsule behind all windows and visible on Win+D.
+        var desktop = FindDesktopLayer();
+        if (desktop != IntPtr.Zero) SetParent(hwnd, desktop);
+    }
+
+    private static void UnpinFromDesktop(IntPtr hwnd) => SetParent(hwnd, IntPtr.Zero);
+
+    private static IntPtr FindDesktopLayer()
+    {
+        var progman = FindWindow("Progman", null);
+        if (progman == IntPtr.Zero) return IntPtr.Zero;
+        // Ask Progman to spawn the WorkerW layer that sits behind the desktop icons.
+        SendMessageTimeout(progman, 0x052C, IntPtr.Zero, IntPtr.Zero, 0, 1000, out _);
+        var layer = IntPtr.Zero;
+        EnumWindows((top, _) =>
+        {
+            if (FindWindowEx(top, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero)
+            {
+                var worker = FindWindowEx(IntPtr.Zero, top, "WorkerW", null);
+                if (worker != IntPtr.Zero) { layer = worker; return false; }
+            }
+            return true;
+        }, IntPtr.Zero);
+        return layer == IntPtr.Zero ? progman : layer;
     }
 
     private void PositionAtTopCenter(double width)
@@ -304,6 +404,7 @@ public partial class MainWindow : Window
                 ApplyLocalization();
                 RefreshPrayerData(DateTime.Now, markPastCheckIns: false);
                 UpdateClockAndPrayer(DateTime.Now);
+                ApplyDisplayMode();
             }
         }
         finally { _dialogOpen = false; }
@@ -325,6 +426,7 @@ public partial class MainWindow : Window
     private void ShowPrayerPrompt(string prayer, string key, int attempt)
     {
         if (_dialogOpen) return;
+        if (IsDockMode && _dockHidden) RevealDock(animate: true);
         _dialogOpen = true;
         try
         {
@@ -461,5 +563,11 @@ public partial class MainWindow : Window
     [StructLayout(LayoutKind.Sequential)]
     private struct PointNative { public int X; public int Y; }
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out PointNative point);
+    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr FindWindow(string className, string? windowName);
+    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string? windowName);
+    private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
+    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
+    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetParent(IntPtr child, IntPtr newParent);
     [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
 }

@@ -4,8 +4,9 @@ A small Windows widget that keeps the time, the next prayer and a gentle dhikr r
 
 ## What is new in 1.3.1
 
-- **Half the size.** The collapsed pill is now roughly half its previous footprint (230x42 instead of 410x70), with proportionally smaller clock, labels and mascot. On displays with 125% or 150% scaling it no longer looms over the menu bar area.
-- **Draggable, and it remembers.** Drag the collapsed capsule anywhere on screen; it stays where you put it across restarts. The saved spot is validated against your current screen, so a changed monitor layout falls back to top-center instead of stranding the capsule off-screen. Click still pins it open; a real drag never triggers the pin. (Dock mode keeps its own home at the top edge, so dragging applies to desktop and above-all-windows modes.)
+- **A notch, not a slab.** The collapsed capsule is now a slim island glued to the top edge, top-center: 264x24 (about 330x30 px at 125% scaling), flat at the top, rounded at the bottom, showing the time, the date and a small status dot (amber normally, orange when a prayer is near or a reminder is waiting). The crescent shrinks to a tiny presence at the island's right end; the next-prayer line moves into the expanded panel.
+- **Draggable, and it remembers.** Drag the island anywhere on screen; it stays where you put it across restarts. The saved spot is validated against your current screen, so a changed monitor layout falls back to top-center instead of stranding the capsule off-screen. Click still pins it open; a real drag never triggers the pin. (Dock mode keeps its own home at the top edge, so dragging applies to desktop and above-all-windows modes.)
+- Everything else stays: hover or click expands the full panel with the prayer times, the mascot still breathes, blinks, follows your cursor and speaks dhikr bubbles, and the nag escalation is unchanged.
 
 ## Everything from 1.3.0
 

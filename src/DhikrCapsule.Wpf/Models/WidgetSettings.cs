@@ -13,6 +13,7 @@ public sealed class WidgetSettings
     public bool AutoCheckUpdates { get; set; } = true;
     /// <summary>desktop (default), dock, or topmost; see DhikrCapsule.Core.DisplayModes.</summary>
     public string DisplayMode { get; set; } = "desktop";
+    public bool Clock24Hours { get; set; } = true;
 }
 
 public static class SettingsStore

@@ -1,7 +1,7 @@
 Unicode true
 !include "MUI2.nsh"
 
-!define APP_VERSION "1.2.2"
+!define APP_VERSION "1.3.0"
 !define APP_EXE "DhikrCapsule.exe"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Dhikr Capsule WPF"
 !define PRODUCT_KEY "Software\Dhikr Capsule WPF"
@@ -13,7 +13,7 @@ InstallDirRegKey HKCU "${PRODUCT_KEY}" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 
-VIProductVersion "1.2.2.0"
+VIProductVersion "1.3.0.0"
 VIAddVersionKey "ProductName" "Dhikr Capsule for Windows"
 VIAddVersionKey "CompanyName" "Dhikr Capsule"
 VIAddVersionKey "LegalCopyright" "Copyright 2026 Dhikr Capsule"

@@ -20,6 +20,7 @@ public partial class SettingsWindow : Window
         LatitudeBox.Text = current.Latitude.ToString("0.####", CultureInfo.InvariantCulture);
         LongitudeBox.Text = current.Longitude.ToString("0.####", CultureInfo.InvariantCulture);
         CursorNudgeBox.IsChecked = current.GentleCursorNudge;
+        Clock24Box.IsChecked = current.Clock24Hours;
         AutoUpdatesBox.IsChecked = current.AutoCheckUpdates;
         LanguageBox.SelectedIndex = string.Equals(current.Language, "ar", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         var mode = DisplayModes.Normalize(current.DisplayMode);
@@ -48,6 +49,7 @@ public partial class SettingsWindow : Window
         ((ComboBoxItem)DisplayModeBox.Items[0]).Content = arabic ? "على سطح المكتب فقط" : "On the desktop only";
         ((ComboBoxItem)DisplayModeBox.Items[1]).Content = arabic ? "كشريط يختفي أعلى الشاشة ويظهر عند مرور المؤشر" : "As a dock (hides at the top edge)";
         ((ComboBoxItem)DisplayModeBox.Items[2]).Content = arabic ? "فوق كل النوافذ" : "Above all windows";
+        Clock24Box.Content = arabic ? "ساعة بنظام ٢٤" : "24-hour clock";
         CursorNudgeBox.Content = arabic ? "تحريك المؤشر بلطف بعد إجابة «ليس بعد» للمرة الثانية" : "Gentle cursor nudge after a second “Not yet”";
         MethodTitleText.Text = arabic ? "طريقة الحساب" : "Calculation method";
         MethodDescriptionText.Text = arabic
@@ -125,6 +127,7 @@ public partial class SettingsWindow : Window
             GentleCursorNudge = CursorNudgeBox.IsChecked == true,
             AutoCheckUpdates = AutoUpdatesBox.IsChecked == true,
             DisplayMode = (DisplayModeBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "desktop",
+            Clock24Hours = Clock24Box.IsChecked == true,
         };
         DialogResult = true;
     }

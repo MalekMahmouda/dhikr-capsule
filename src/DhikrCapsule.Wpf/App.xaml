@@ -1,0 +1,11 @@
+<Application x:Class="DhikrCapsule.Wpf.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnMainWindowClose">
+  <Application.Resources>
+    <SolidColorBrush x:Key="CapsuleBlack" Color="#FF000000" />
+    <SolidColorBrush x:Key="CapsuleEmerald" Color="#FF36C39A" />
+    <SolidColorBrush x:Key="CapsuleGold" Color="#FFE6C778" />
+    <SolidColorBrush x:Key="CapsuleMuted" Color="#FF8F9894" />
+  </Application.Resources>
+</Application>

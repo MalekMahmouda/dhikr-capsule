@@ -1,8 +1,13 @@
-# Dhikr Capsule for Windows — v1.3.1
+# Dhikr Capsule for Windows — v1.3.2
 
 A small Windows widget that keeps the time, the next prayer and a gentle dhikr reminder in a living crescent capsule.
 
-## What is new in 1.3.1
+## What is new in 1.3.2
+
+- **Expanded panel fixed.** The footer row can no longer push the Snooze and close buttons out of view: the layout is now a strict two-column grid, and the close button (✕) is always visible.
+- **Always on screen.** Expanding centers the panel on the monitor and clamps it inside the work area; a dragged island is clamped fully visible too, and a saved position that would sit off-screen falls back to top-center.
+
+## 1.3.2
 
 - **A notch, not a slab.** The collapsed capsule is now a slim island glued to the top edge, top-center: 264x24 (about 330x30 px at 125% scaling), flat at the top, rounded at the bottom, showing the time, the date and a small status dot (amber normally, orange when a prayer is near or a reminder is waiting). The crescent shrinks to a tiny presence at the island's right end; the next-prayer line moves into the expanded panel.
 - **Draggable, and it remembers.** Drag the island anywhere on screen; it stays where you put it across restarts. The saved spot is validated against your current screen, so a changed monitor layout falls back to top-center instead of stranding the capsule off-screen. Click still pins it open; a real drag never triggers the pin. (Dock mode keeps its own home at the top edge, so dragging applies to desktop and above-all-windows modes.)
@@ -22,11 +27,11 @@ A small Windows widget that keeps the time, the next prayer and a gentle dhikr r
 
 ## Install
 
-Download `Dhikr-Capsule-WPF-Setup-1.3.1.exe` and run it for the current Windows user. Setup closes a running capsule before upgrading and keeps your settings (`%LOCALAPPDATA%\DhikrCapsuleWpf\settings.json`). The installer is unsigned, so Windows SmartScreen may show a warning.
+Download `Dhikr-Capsule-WPF-Setup-1.3.2.exe` and run it for the current Windows user. Setup closes a running capsule before upgrading and keeps your settings (`%LOCALAPPDATA%\DhikrCapsuleWpf\settings.json`). The installer is unsigned, so Windows SmartScreen may show a warning.
 
-**If you run 1.2.1 or newer:** the capsule updates itself. **If you run 1.0.0–1.2.0:** install 1.3.1 once by hand.
+**If you run 1.2.1 or newer:** the capsule updates itself. **If you run 1.0.0–1.2.0:** install 1.3.2 once by hand.
 
 ## Verify
 
-- `Dhikr-Capsule-WPF-Setup-1.3.1.exe.sha256` holds the installer SHA-256; the in-app updater refuses a download that does not match it.
-- `Dhikr-Capsule-WPF-1.3.1-Source.zip` is the full source for this release.
+- `Dhikr-Capsule-WPF-Setup-1.3.2.exe.sha256` holds the installer SHA-256; the in-app updater refuses a download that does not match it.
+- `Dhikr-Capsule-WPF-1.3.2-Source.zip` is the full source for this release.

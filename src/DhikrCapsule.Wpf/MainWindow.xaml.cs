@@ -17,7 +17,7 @@ namespace DhikrCapsule.Wpf;
 public partial class MainWindow : Window
 {
     private enum CapsuleState { Calm, Alert, Angry }
-    private sealed record PrayerRow(string Name, string Label, string TimeText, DateTime Time);
+    private sealed record PrayerRow(string Name, string Label, string TimeText, DateTime Time, bool IsNext = false);
     private sealed record PendingPrompt(DateTime Due, string Prayer, string Key, int Attempt);
 
     private readonly ObservableCollection<PrayerRow> _prayerRows = new();
@@ -41,6 +41,14 @@ public partial class MainWindow : Window
     private bool _dockHidden;
     private readonly DispatcherTimer _dockHideTimer = new() { Interval = TimeSpan.FromSeconds(20) };
     private readonly DispatcherTimer _desktopSinkTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private readonly DispatcherTimer _dhikrTimer = new() { Interval = TimeSpan.FromMinutes(8) };
+    private bool _pinnedExpanded;
+    private int _bubbleToken;
+    private bool _bubbleIsNag;
+    private string? _nagKey;
+    private string _nagPrayer = string.Empty;
+    private int _nagAttempt;
+    private string _markedNext = string.Empty;
     private DateTime _lastUpdateCheck = DateTime.MinValue;
     private UpdateInfo? _availableUpdate;
     private CapsuleState _state = CapsuleState.Calm;
@@ -59,6 +67,12 @@ public partial class MainWindow : Window
         {
             if (IsDockMode && !_dockHidden && !_isExpanded && !_dialogOpen && !IsMouseOver)
                 HideDock(animate: true);
+        };
+        _dhikrTimer.Tick += (_, _) =>
+        {
+            // The crescent speaks up every few minutes with a short dhikr line.
+            if (_state == CapsuleState.Calm && !_isExpanded && !_dialogOpen && !_bubbleIsNag)
+                ShowBubble(PickDhikrLine(), seconds: 6, isNag: false);
         };
         _desktopSinkTimer.Tick += (_, _) =>
         {
@@ -86,6 +100,7 @@ public partial class MainWindow : Window
         UpdateClockAndPrayer(DateTime.Now);
         BuildContextMenu();
         _clockTimer.Start();
+        StartMascotLife();
 
         // One quiet update check shortly after launch; a daily recheck runs from the clock timer.
         var startupCheck = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
@@ -128,6 +143,15 @@ public partial class MainWindow : Window
 
         if (_state == CapsuleState.Angry && now >= _angryUntil)
         {
+            if (_nagKey is not null && _nagAttempt < 3)
+            {
+                // Still no "prayed": come back louder in a few minutes (three check-ins at most).
+                _pendingPrompt = new PendingPrompt(now.AddMinutes(8), _nagPrayer, _nagKey, _nagAttempt + 1);
+            }
+            else
+            {
+                _nagKey = null;
+            }
             _stateHint = string.Empty;
             ApplyState(IsNextPrayerSoon(now) ? CapsuleState.Alert : CapsuleState.Calm, shake: false);
         }
@@ -161,7 +185,7 @@ public partial class MainWindow : Window
 
     private void UpdateClockAndPrayer(DateTime now)
     {
-        CurrentTimeText.Text = now.ToString("HH:mm", CultureInfo.InvariantCulture);
+        CurrentTimeText.Text = FormatClock(now);
         var upcoming = _today.FirstOrDefault(p => p.LocalTime > now);
         if (upcoming is null)
         {
@@ -169,6 +193,16 @@ public partial class MainWindow : Window
             upcoming = PrayerTimesEngine.Calculate(tomorrow, _settings.Latitude, _settings.Longitude, TimeZoneInfo.Local)[0];
         }
         _nextPrayer = upcoming;
+        if (_markedNext != upcoming.Name)
+        {
+            _markedNext = upcoming.Name;
+            for (var i = 0; i < _prayerRows.Count; i++)
+            {
+                var row = _prayerRows[i];
+                var wanted = row.Name == upcoming.Name;
+                if (row.IsNext != wanted) _prayerRows[i] = row with { IsNext = wanted };
+            }
+        }
         NextPrayerText.Text = PrayerLabel(upcoming.Name);
         NextPrayerLabel.Text = _settings.Language == "ar" ? "الصلاة القادمة" : $"NEXT PRAYER · {upcoming.Name.ToUpperInvariant()}";
         var remaining = upcoming.LocalTime - now;
@@ -214,8 +248,13 @@ public partial class MainWindow : Window
         };
     }
 
+    private string FormatClock(DateTime time) =>
+        _settings.Clock24Hours ? time.ToString("HH:mm", CultureInfo.InvariantCulture) : FormatTime(time);
+
     private string FormatTime(DateTime time)
     {
+        if (_settings.Clock24Hours)
+            return time.ToString("HH:mm", CultureInfo.InvariantCulture);
         var text = time.ToString("h:mm tt", CultureInfo.InvariantCulture).ToLowerInvariant();
         return _settings.Language == "ar" ? text.Replace("am", "ص").Replace("pm", "م") : text;
     }
@@ -233,6 +272,7 @@ public partial class MainWindow : Window
                 LeftBrow.Visibility = RightBrow.Visibility = Visibility.Collapsed;
                 StateHintText.Text = _stateHint;
                 StateHintText.Visibility = string.IsNullOrWhiteSpace(_stateHint) ? Visibility.Collapsed : Visibility.Visible;
+                if (_bubbleIsNag) HideBubble();
                 break;
             case CapsuleState.Alert:
                 EyeLeft.Width = EyeRight.Width = 5.6;
@@ -256,6 +296,7 @@ public partial class MainWindow : Window
                 StateHintText.Text = _settings.Language == "ar" ? "تم التأجيل · سأذكّرك بلطف" : "SNOOZED · I’LL CHECK BACK GENTLY";
                 StateHintText.Visibility = Visibility.Visible;
                 if (shake) ShakeCapsule();
+                ShowBubble(_settings.Language == "ar" ? "ما زلت لم تصلِّ! 🕌" : "Still waiting on your prayer! 🕌", seconds: 0, isNag: true);
                 break;
         }
     }
@@ -282,6 +323,34 @@ public partial class MainWindow : Window
     private void Window_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
     {
         if (!_isLoaded || _isExpanded) return;
+        ExpandCapsule();
+    }
+
+    private void Window_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        EyesShift.X = 0;
+        EyesShift.Y = 0;
+        if (!_isLoaded || !_isExpanded || _dialogOpen || _pinnedExpanded) return;
+        CollapseCapsule();
+    }
+
+    private void Window_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        // Click pins the capsule open (tap-friendly); click again to let it collapse.
+        _pinnedExpanded = !_pinnedExpanded;
+        if (_pinnedExpanded && !_isExpanded) ExpandCapsule();
+    }
+
+    private void Window_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        // The eyes follow the cursor: the crescent gently watches back.
+        var pos = e.GetPosition(EyesLayer);
+        EyesShift.X = Math.Clamp((pos.X - 33.5) / 14.0, -1.8, 1.8);
+        EyesShift.Y = Math.Clamp((pos.Y - 32.0) / 16.0, -1.5, 1.5);
+    }
+
+    private void ExpandCapsule()
+    {
         if (IsDockMode && _dockHidden) RevealDock(animate: true);
         _isExpanded = true;
         ExpandedPanel.Visibility = Visibility.Visible;
@@ -289,20 +358,74 @@ public partial class MainWindow : Window
         AnimateWindow(expanded: true);
     }
 
-    private void Window_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
+    private void CollapseCapsule()
     {
-        if (!_isLoaded || !_isExpanded || _dialogOpen) return;
         _isExpanded = false;
         ExpandedPanel.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(120)));
         AnimateWindow(expanded: false);
         if (IsDockMode) HideDock(animate: true);
     }
 
+    private void StartMascotLife()
+    {
+        var bob = new DoubleAnimation(0, -2.6, TimeSpan.FromSeconds(1.9))
+        {
+            AutoReverse = true,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+        };
+        MascotBob.BeginAnimation(TranslateTransform.YProperty, bob);
+        _dhikrTimer.Start();
+    }
+
+    private static readonly (string Ar, string En)[] DhikrLines =
+    {
+        ("سبحان الله وبحمده", "SubhanAllah wa bihamdihi"),
+        ("الحمد لله", "Alhamdulillah"),
+        ("لا إله إلا الله", "La ilaha illa Allah"),
+        ("الله أكبر", "Allahu akbar"),
+        ("أستغفر الله", "Astaghfirullah"),
+        ("لا حول ولا قوة إلا بالله", "La hawla wa la quwwata illa billah"),
+        ("اللهم صلِّ على محمد", "Allahumma salli ala Muhammad"),
+        ("سبحان الله والحمد لله", "SubhanAllah walhamdulillah"),
+    };
+
+    private string PickDhikrLine()
+    {
+        var line = DhikrLines[BlinkRandom.Next(DhikrLines.Length)];
+        return _settings.Language == "ar" ? line.Ar : line.En;
+    }
+
+    private void ShowBubble(string text, int seconds, bool isNag)
+    {
+        var token = ++_bubbleToken;
+        _bubbleIsNag = isNag;
+        DhikrBubbleText.Text = text;
+        DhikrBubble.Visibility = Visibility.Visible;
+        DhikrBubble.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(240)));
+        if (seconds <= 0) return; // a nag bubble stays until the state changes
+        var hide = new DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) };
+        hide.Tick += (_, _) =>
+        {
+            hide.Stop();
+            if (token == _bubbleToken) HideBubble();
+        };
+        hide.Start();
+    }
+
+    private void HideBubble()
+    {
+        _bubbleToken++;
+        _bubbleIsNag = false;
+        var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(280));
+        fade.Completed += (_, _) => { if (!_bubbleIsNag) DhikrBubble.Visibility = Visibility.Collapsed; };
+        DhikrBubble.BeginAnimation(OpacityProperty, fade);
+    }
+
     private void AnimateWindow(bool expanded)
     {
         var work = SystemParameters.WorkArea;
-        var width = expanded ? 560.0 : 430.0;
-        var height = expanded ? 178.0 : 82.0;
+        var width = expanded ? 560.0 : 410.0;
+        var height = expanded ? 178.0 : 70.0;
         var left = work.Left + (work.Width - width) / 2.0;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         BeginAnimation(WidthProperty, new DoubleAnimation(width, TimeSpan.FromMilliseconds(210)) { EasingFunction = ease });
@@ -372,7 +495,7 @@ public partial class MainWindow : Window
     {
         _dockHidden = false;
         _dockHideTimer.Stop();
-        var top = SystemParameters.WorkArea.Top;
+        var top = SystemParameters.WorkArea.Top + FloatingTopMargin;
         if (animate)
             BeginAnimation(TopProperty, new DoubleAnimation(top, TimeSpan.FromMilliseconds(230)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
         else
@@ -383,7 +506,7 @@ public partial class MainWindow : Window
     {
         _dockHidden = true;
         // Hide against the collapsed height so a concurrent collapse animation still ends on a 6 px sliver.
-        var top = SystemParameters.WorkArea.Top - (82.0 - DockPeekPixels);
+        var top = SystemParameters.WorkArea.Top + FloatingTopMargin - (70.0 - DockPeekPixels);
         if (animate)
             BeginAnimation(TopProperty, new DoubleAnimation(top, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } });
         else
@@ -395,11 +518,14 @@ public partial class MainWindow : Window
     private static void SinkToDesktop(IntPtr hwnd) =>
         SetWindowPos(hwnd, HwndBottom, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
 
+    private const double FloatingTopMargin = 12;
+
     private void PositionAtTopCenter(double width)
     {
+        // The pill floats just below the top edge instead of clamping to it.
         var work = SystemParameters.WorkArea;
         Left = work.Left + (work.Width - width) / 2.0;
-        Top = work.Top;
+        Top = work.Top + FloatingTopMargin;
     }
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
@@ -446,6 +572,7 @@ public partial class MainWindow : Window
             if (dialog.Prayed == true)
             {
                 _attempts.Remove(key);
+                _nagKey = null;
                 _stateHint = string.Empty;
                 if (_state == CapsuleState.Angry) ApplyState(IsNextPrayerSoon(DateTime.Now) ? CapsuleState.Alert : CapsuleState.Calm, false);
                 return;
@@ -459,6 +586,9 @@ public partial class MainWindow : Window
             else
             {
                 _attempts.Remove(key);
+                _nagKey = key;
+                _nagPrayer = prayer;
+                _nagAttempt = attempt;
                 _angryUntil = DateTime.Now.AddMinutes(2);
                 _stateHint = string.Empty;
                 ApplyState(CapsuleState.Angry, shake: true);

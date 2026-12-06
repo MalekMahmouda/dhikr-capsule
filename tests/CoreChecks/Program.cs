@@ -55,6 +55,15 @@ if (DisplayModes.Normalize(null) != DisplayModes.Desktop) throw new Exception("M
 if (DisplayModes.Normalize("garbage") != DisplayModes.Desktop) throw new Exception("Unknown modes must fall back to desktop.");
 if (DisplayModes.Normalize("topmost") == DisplayModes.Desktop) throw new Exception("topmost must not collapse into desktop.");
 
+// Qibla: bearing from known cities points toward the Kaaba.
+var riyadhQibla = Qibla.BearingFrom(24.7136, 46.6753);
+if (riyadhQibla is < 240 or > 250) throw new Exception($"Riyadh qibla should face WSW: {riyadhQibla:0.#}");
+var newYorkQibla = Qibla.BearingFrom(40.7128, -74.0060);
+if (newYorkQibla is < 50 or > 65) throw new Exception($"New York qibla should face NE: {newYorkQibla:0.#}");
+var meccaQibla = Qibla.BearingFrom(21.422487, 39.826206);
+if (meccaQibla is < 0 or >= 360) throw new Exception("Qibla bearing must normalize to [0, 360).");
+
+Console.WriteLine($"Qibla check: Riyadh {riyadhQibla:0.#} deg, New York {newYorkQibla:0.#} deg");
 Console.WriteLine("PASS: update-version parsing and comparison verified.");
 Console.WriteLine("PASS: display-mode normalization verified.");
 Console.WriteLine($"Sunrise check: Riyadh sunrise {sunrise:HH:mm}");

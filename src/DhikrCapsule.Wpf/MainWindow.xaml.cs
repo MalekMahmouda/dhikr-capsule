@@ -43,6 +43,10 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _desktopSinkTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly DispatcherTimer _dhikrTimer = new() { Interval = TimeSpan.FromMinutes(8) };
     private bool _pinnedExpanded;
+    private bool _userPositioned;
+    private bool _dragPending;
+    private bool _dragged;
+    private System.Windows.Point _dragStart;
     private int _bubbleToken;
     private bool _bubbleIsNag;
     private string? _nagKey;
@@ -336,6 +340,24 @@ public partial class MainWindow : Window
 
     private void Window_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
+        // Press starts a possible drag (dock mode owns its spot, so no drag there);
+        // a release without movement is the click that pins the capsule open.
+        _dragged = false;
+        if (!IsDockMode)
+        {
+            _dragPending = true;
+            _dragStart = e.GetPosition(this);
+        }
+    }
+
+    private void Window_MouseLeftButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        _dragPending = false;
+        if (_dragged)
+        {
+            _dragged = false;
+            return;
+        }
         // Click pins the capsule open (tap-friendly); click again to let it collapse.
         _pinnedExpanded = !_pinnedExpanded;
         if (_pinnedExpanded && !_isExpanded) ExpandCapsule();
@@ -343,6 +365,25 @@ public partial class MainWindow : Window
 
     private void Window_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
+        if (_dragPending)
+        {
+            if (e.LeftButton != System.Windows.Input.MouseButtonState.Pressed)
+            {
+                _dragPending = false;
+            }
+            else
+            {
+                var fromStart = e.GetPosition(this) - _dragStart;
+                if (Math.Abs(fromStart.X) > 5 || Math.Abs(fromStart.Y) > 5)
+                {
+                    _dragPending = false;
+                    _dragged = true;
+                    try { DragMove(); } catch { /* DragMove only works while the button is held. */ }
+                    _userPositioned = true;
+                    SaveCapsulePosition();
+                }
+            }
+        }
         // The eyes follow the cursor: the crescent gently watches back.
         var pos = e.GetPosition(EyesLayer);
         EyesShift.X = Math.Clamp((pos.X - 33.5) / 14.0, -1.8, 1.8);
@@ -424,13 +465,22 @@ public partial class MainWindow : Window
     private void AnimateWindow(bool expanded)
     {
         var work = SystemParameters.WorkArea;
-        var width = expanded ? 560.0 : 410.0;
-        var height = expanded ? 178.0 : 70.0;
-        var left = work.Left + (work.Width - width) / 2.0;
+        var width = expanded ? ExpandedWidth : CollapsedWidth;
+        var height = expanded ? ExpandedHeight : CollapsedHeight;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         BeginAnimation(WidthProperty, new DoubleAnimation(width, TimeSpan.FromMilliseconds(210)) { EasingFunction = ease });
         BeginAnimation(HeightProperty, new DoubleAnimation(height, TimeSpan.FromMilliseconds(230)) { EasingFunction = ease });
-        BeginAnimation(Window.LeftProperty, new DoubleAnimation(left, TimeSpan.FromMilliseconds(210)) { EasingFunction = ease });
+        if (_userPositioned)
+        {
+            // Keep the spot the user dragged the capsule to; only clamp it back on screen.
+            BeginAnimation(Window.LeftProperty, null);
+            Left = Math.Clamp(Left, work.Left - (width - 40), work.Right - 40);
+        }
+        else
+        {
+            var left = work.Left + (work.Width - width) / 2.0;
+            BeginAnimation(Window.LeftProperty, new DoubleAnimation(left, TimeSpan.FromMilliseconds(210)) { EasingFunction = ease });
+        }
         if (!expanded)
         {
             var hide = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
@@ -460,7 +510,7 @@ public partial class MainWindow : Window
                 // No immediate sink: on launch the capsule first shows like any new window
                 // (so "it opened" is visible), then the timer settles it onto the desktop.
                 _desktopSinkTimer.Start();
-                PositionAtTopCenter(Width);
+                PositionInitial();
                 break;
             case DisplayModes.Dock:
                 // Dock: rest hidden at the top edge with a thin sliver showing.
@@ -475,7 +525,7 @@ public partial class MainWindow : Window
                 _dockHideTimer.Stop();
                 _dockHidden = false;
                 Topmost = true;
-                PositionAtTopCenter(Width);
+                PositionInitial();
                 break;
         }
         CapsuleLog.Write($"display mode applied: {mode}");
@@ -506,7 +556,7 @@ public partial class MainWindow : Window
     {
         _dockHidden = true;
         // Hide against the collapsed height so a concurrent collapse animation still ends on a 6 px sliver.
-        var top = SystemParameters.WorkArea.Top + FloatingTopMargin - (70.0 - DockPeekPixels);
+        var top = SystemParameters.WorkArea.Top + FloatingTopMargin - (CollapsedHeight - DockPeekPixels);
         if (animate)
             BeginAnimation(TopProperty, new DoubleAnimation(top, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } });
         else
@@ -519,6 +569,10 @@ public partial class MainWindow : Window
         SetWindowPos(hwnd, HwndBottom, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
 
     private const double FloatingTopMargin = 12;
+    private const double CollapsedWidth = 230.0;
+    private const double CollapsedHeight = 42.0;
+    private const double ExpandedWidth = 560.0;
+    private const double ExpandedHeight = 178.0;
 
     private void PositionAtTopCenter(double width)
     {
@@ -526,6 +580,34 @@ public partial class MainWindow : Window
         var work = SystemParameters.WorkArea;
         Left = work.Left + (work.Width - width) / 2.0;
         Top = work.Top + FloatingTopMargin;
+    }
+
+    private void PositionInitial()
+    {
+        var work = SystemParameters.WorkArea;
+        if (_settings.PositionLeft is double savedLeft && _settings.PositionTop is double savedTop
+            && savedLeft >= work.Left - CollapsedWidth && savedLeft <= work.Right - 40
+            && savedTop >= work.Top - CollapsedHeight && savedTop <= work.Bottom - 20)
+        {
+            BeginAnimation(Window.LeftProperty, null);
+            BeginAnimation(Window.TopProperty, null);
+            Left = savedLeft;
+            Top = savedTop;
+            _userPositioned = true;
+            CapsuleLog.Write($"capsule position restored: {savedLeft:0},{savedTop:0}");
+        }
+        else
+        {
+            PositionAtTopCenter(Width);
+        }
+    }
+
+    private void SaveCapsulePosition()
+    {
+        _settings.PositionLeft = Left;
+        _settings.PositionTop = Top;
+        SettingsStore.Save(_settings);
+        CapsuleLog.Write($"capsule position saved: {Left:0},{Top:0}");
     }
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)

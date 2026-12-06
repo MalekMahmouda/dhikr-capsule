@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>DhikrCapsule</AssemblyName>
+    <RootNamespace>DhikrCapsule.Wpf</RootNamespace>
+    <ApplicationIcon>Assets-dhikr-capsule.ico</ApplicationIcon>
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../DhikrCapsule.Core/DhikrCapsule.Core.csproj" />
+    <Resource Include="Assets-dhikr-capsule.png" />
+    <Resource Include="Assets-dhikr-capsule.ico" />
+  </ItemGroup>
+</Project>

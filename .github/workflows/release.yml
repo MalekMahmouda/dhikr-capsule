@@ -50,7 +50,12 @@ jobs:
       - name: Install NSIS
         run: choco install nsis -y --no-progress
       - name: Compile the installer
-        run: makensis /V2 installer.nsi
+        shell: pwsh
+        run: |
+          $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if (-not (Test-Path $makensis)) { $makensis = (Get-Command makensis -ErrorAction Stop).Source }
+          & $makensis /V2 installer.nsi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Checksum and source archive
         shell: pwsh
         run: |

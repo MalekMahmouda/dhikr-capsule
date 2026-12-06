@@ -479,11 +479,22 @@ public partial class MainWindow : Window
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         BeginAnimation(WidthProperty, new DoubleAnimation(width, TimeSpan.FromMilliseconds(210)) { EasingFunction = ease });
         BeginAnimation(HeightProperty, new DoubleAnimation(height, TimeSpan.FromMilliseconds(230)) { EasingFunction = ease });
-        if (_userPositioned)
+        if (expanded)
         {
-            // Keep the spot the user dragged the capsule to; only clamp it back on screen.
+            // The full panel always sits fully on screen: centered, clamped to the work area.
+            var centered = work.Left + Math.Max(0, (work.Width - width) / 2.0);
+            var target = Math.Clamp(centered, work.Left, Math.Max(work.Left, work.Right - width));
+            BeginAnimation(Window.LeftProperty, new DoubleAnimation(target, TimeSpan.FromMilliseconds(210)) { EasingFunction = ease });
+            var topTarget = Math.Clamp(Top, work.Top, Math.Max(work.Top, work.Bottom - height));
+            BeginAnimation(Window.TopProperty, new DoubleAnimation(topTarget, TimeSpan.FromMilliseconds(230)) { EasingFunction = ease });
+        }
+        else if (_userPositioned)
+        {
+            // Keep the spot the user dragged the island to, fully on screen.
             BeginAnimation(Window.LeftProperty, null);
-            Left = Math.Clamp(Left, work.Left - (width - 40), work.Right - 40);
+            BeginAnimation(Window.TopProperty, null);
+            Left = Math.Clamp(Left, work.Left, Math.Max(work.Left, work.Right - CollapsedWidth));
+            Top = Math.Clamp(Top, work.Top, Math.Max(work.Top, work.Bottom - CollapsedHeight));
         }
         else
         {
@@ -595,8 +606,8 @@ public partial class MainWindow : Window
     {
         var work = SystemParameters.WorkArea;
         if (_settings.PositionLeft is double savedLeft && _settings.PositionTop is double savedTop
-            && savedLeft >= work.Left - CollapsedWidth && savedLeft <= work.Right - 40
-            && savedTop >= work.Top - CollapsedHeight && savedTop <= work.Bottom - 20)
+            && savedLeft >= work.Left && savedLeft <= work.Right - CollapsedWidth
+            && savedTop >= work.Top && savedTop <= work.Bottom - CollapsedHeight)
         {
             BeginAnimation(Window.LeftProperty, null);
             BeginAnimation(Window.TopProperty, null);
@@ -613,6 +624,9 @@ public partial class MainWindow : Window
 
     private void SaveCapsulePosition()
     {
+        var work = SystemParameters.WorkArea;
+        Left = Math.Clamp(Left, work.Left, Math.Max(work.Left, work.Right - CollapsedWidth));
+        Top = Math.Clamp(Top, work.Top, Math.Max(work.Top, work.Bottom - CollapsedHeight));
         _settings.PositionLeft = Left;
         _settings.PositionTop = Top;
         SettingsStore.Save(_settings);

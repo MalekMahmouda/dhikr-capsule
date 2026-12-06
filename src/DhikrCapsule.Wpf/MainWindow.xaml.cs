@@ -40,6 +40,7 @@ public partial class MainWindow : Window
     private const double DockPeekPixels = 6;
     private bool _dockHidden;
     private readonly DispatcherTimer _dockHideTimer = new() { Interval = TimeSpan.FromSeconds(20) };
+    private readonly DispatcherTimer _desktopSinkTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private DateTime _lastUpdateCheck = DateTime.MinValue;
     private UpdateInfo? _availableUpdate;
     private CapsuleState _state = CapsuleState.Calm;
@@ -59,12 +60,26 @@ public partial class MainWindow : Window
             if (IsDockMode && !_dockHidden && !_isExpanded && !_dialogOpen && !IsMouseOver)
                 HideDock(animate: true);
         };
+        _desktopSinkTimer.Tick += (_, _) =>
+        {
+            // Newly opened windows pass above the capsule; keep it settled on the desktop
+            // unless the user is interacting with it right now.
+            if (IsDesktopMode && !_isExpanded && !_dialogOpen && !IsMouseOver)
+                SinkToDesktop(new WindowInteropHelper(this).EnsureHandle());
+        };
+        StateChanged += (_, _) =>
+        {
+            // Win+D minimizes every window; the capsule belongs to the desktop, so it stays.
+            if (WindowState == WindowState.Minimized && IsDesktopMode)
+                WindowState = WindowState.Normal;
+        };
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
         _settings = SettingsStore.Load();
         _isLoaded = true;
+        CapsuleLog.Write($"startup v{UpdateChecker.CurrentVersion()} mode={DisplayModes.Normalize(_settings.DisplayMode)} os={Environment.OSVersion.Version}");
         ApplyLocalization();
         ApplyDisplayMode();
         RefreshPrayerData(DateTime.Now, markPastCheckIns: true);
@@ -305,32 +320,51 @@ public partial class MainWindow : Window
 
     private void ApplyDisplayMode()
     {
+        var mode = DisplayModes.Normalize(_settings.DisplayMode);
+        try
+        {
         var hwnd = new WindowInteropHelper(this).EnsureHandle();
-        switch (DisplayModes.Normalize(_settings.DisplayMode))
+        switch (mode)
         {
             case DisplayModes.Desktop:
-                // Default: the capsule lives on the desktop itself, behind every window.
+                // Default: the capsule sits at the bottom of the window stack, so it shows
+                // exactly when the desktop shows. (The window is transparent/layered, which
+                // Windows does not allow to be re-parented to the desktop layer, so z-order
+                // sinking is used instead; the timer and Win+D restore keep it there.)
                 _dockHideTimer.Stop();
                 _dockHidden = false;
                 Topmost = false;
-                PinToDesktop(hwnd);
+                // No immediate sink: on launch the capsule first shows like any new window
+                // (so "it opened" is visible), then the timer settles it onto the desktop.
+                _desktopSinkTimer.Start();
                 PositionAtTopCenter(Width);
                 break;
             case DisplayModes.Dock:
                 // Dock: rest hidden at the top edge with a thin sliver showing.
-                UnpinFromDesktop(hwnd);
+                _desktopSinkTimer.Stop();
                 Topmost = true;
                 PositionAtTopCenter(Width);
                 HideDock(animate: false);
                 break;
             default:
                 // Legacy: floats above all windows.
-                UnpinFromDesktop(hwnd);
+                _desktopSinkTimer.Stop();
                 _dockHideTimer.Stop();
                 _dockHidden = false;
                 Topmost = true;
                 PositionAtTopCenter(Width);
                 break;
+        }
+        CapsuleLog.Write($"display mode applied: {mode}");
+        }
+        catch (Exception error)
+        {
+            // Placement must never take the capsule down; the legacy topmost layout always works.
+            CapsuleLog.Write($"display mode '{mode}' failed, falling back to topmost", error);
+            _dockHideTimer.Stop();
+            _dockHidden = false;
+            Topmost = true;
+            PositionAtTopCenter(Width);
         }
     }
 
@@ -356,33 +390,10 @@ public partial class MainWindow : Window
             Top = top;
     }
 
-    private void PinToDesktop(IntPtr hwnd)
-    {
-        // Parenting to the desktop layer keeps the capsule behind all windows and visible on Win+D.
-        var desktop = FindDesktopLayer();
-        if (desktop != IntPtr.Zero) SetParent(hwnd, desktop);
-    }
+    private bool IsDesktopMode => DisplayModes.Normalize(_settings.DisplayMode) == DisplayModes.Desktop;
 
-    private static void UnpinFromDesktop(IntPtr hwnd) => SetParent(hwnd, IntPtr.Zero);
-
-    private static IntPtr FindDesktopLayer()
-    {
-        var progman = FindWindow("Progman", null);
-        if (progman == IntPtr.Zero) return IntPtr.Zero;
-        // Ask Progman to spawn the WorkerW layer that sits behind the desktop icons.
-        SendMessageTimeout(progman, 0x052C, IntPtr.Zero, IntPtr.Zero, 0, 1000, out _);
-        var layer = IntPtr.Zero;
-        EnumWindows((top, _) =>
-        {
-            if (FindWindowEx(top, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero)
-            {
-                var worker = FindWindowEx(IntPtr.Zero, top, "WorkerW", null);
-                if (worker != IntPtr.Zero) { layer = worker; return false; }
-            }
-            return true;
-        }, IntPtr.Zero);
-        return layer == IntPtr.Zero ? progman : layer;
-    }
+    private static void SinkToDesktop(IntPtr hwnd) =>
+        SetWindowPos(hwnd, HwndBottom, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
 
     private void PositionAtTopCenter(double width)
     {
@@ -563,11 +574,8 @@ public partial class MainWindow : Window
     [StructLayout(LayoutKind.Sequential)]
     private struct PointNative { public int X; public int Y; }
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out PointNative point);
-    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr FindWindow(string className, string? windowName);
-    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string? windowName);
-    private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
-    [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
-    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
-    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetParent(IntPtr child, IntPtr newParent);
+    private static readonly IntPtr HwndBottom = new(1);
+    private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpNoActivate = 0x0010;
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
 }

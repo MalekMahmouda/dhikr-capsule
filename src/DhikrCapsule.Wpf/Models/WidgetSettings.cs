@@ -14,6 +14,9 @@ public sealed class WidgetSettings
     /// <summary>desktop (default), dock, or topmost; see DhikrCapsule.Core.DisplayModes.</summary>
     public string DisplayMode { get; set; } = "desktop";
     public bool Clock24Hours { get; set; } = true;
+    /// <summary>Where the user dragged the capsule; null means the default top-center spot.</summary>
+    public double? PositionLeft { get; set; }
+    public double? PositionTop { get; set; }
 }
 
 public static class SettingsStore

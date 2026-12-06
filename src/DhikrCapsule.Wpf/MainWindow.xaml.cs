@@ -190,6 +190,7 @@ public partial class MainWindow : Window
     private void UpdateClockAndPrayer(DateTime now)
     {
         CurrentTimeText.Text = FormatClock(now);
+        DateText.Text = FormatDate(now);
         var upcoming = _today.FirstOrDefault(p => p.LocalTime > now);
         if (upcoming is null)
         {
@@ -255,6 +256,11 @@ public partial class MainWindow : Window
     private string FormatClock(DateTime time) =>
         _settings.Clock24Hours ? time.ToString("HH:mm", CultureInfo.InvariantCulture) : FormatTime(time);
 
+    private string FormatDate(DateTime date) =>
+        _settings.Language == "ar"
+            ? date.ToString("dddd d MMMM", new CultureInfo("ar-EG"))
+            : date.ToString("dddd, MMMM d", CultureInfo.InvariantCulture);
+
     private string FormatTime(DateTime time)
     {
         if (_settings.Clock24Hours)
@@ -270,6 +276,7 @@ public partial class MainWindow : Window
         switch (state)
         {
             case CapsuleState.Calm:
+                StatusDot.Fill = new SolidColorBrush(Color.FromRgb(245, 178, 95));
                 EyeLeft.Width = EyeRight.Width = 4.6;
                 EyeLeft.Height = EyeRight.Height = 7.5;
                 EyeLeft.Fill = EyeRight.Fill = new SolidColorBrush(Color.FromRgb(255, 244, 217));
@@ -279,6 +286,7 @@ public partial class MainWindow : Window
                 if (_bubbleIsNag) HideBubble();
                 break;
             case CapsuleState.Alert:
+                StatusDot.Fill = new SolidColorBrush(Color.FromRgb(245, 166, 35));
                 EyeLeft.Width = EyeRight.Width = 5.6;
                 EyeLeft.Height = EyeRight.Height = 10.5;
                 EyeLeft.Fill = EyeRight.Fill = new SolidColorBrush(Color.FromRgb(255, 231, 166));
@@ -293,6 +301,7 @@ public partial class MainWindow : Window
                 }
                 break;
             case CapsuleState.Angry:
+                StatusDot.Fill = new SolidColorBrush(Color.FromRgb(255, 112, 67));
                 EyeLeft.Width = EyeRight.Width = 5.0;
                 EyeLeft.Height = EyeRight.Height = 7.0;
                 EyeLeft.Fill = EyeRight.Fill = new SolidColorBrush(Color.FromRgb(255, 180, 112));
@@ -568,11 +577,11 @@ public partial class MainWindow : Window
     private static void SinkToDesktop(IntPtr hwnd) =>
         SetWindowPos(hwnd, HwndBottom, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
 
-    private const double FloatingTopMargin = 12;
-    private const double CollapsedWidth = 230.0;
-    private const double CollapsedHeight = 42.0;
+    private const double FloatingTopMargin = 0;
+    private const double CollapsedWidth = 264.0;
+    private const double CollapsedHeight = 24.0;
     private const double ExpandedWidth = 560.0;
-    private const double ExpandedHeight = 178.0;
+    private const double ExpandedHeight = 230.0;
 
     private void PositionAtTopCenter(double width)
     {

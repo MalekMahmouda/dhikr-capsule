@@ -1,7 +1,7 @@
 Unicode true
 !include "MUI2.nsh"
 
-!define APP_VERSION "1.2.1"
+!define APP_VERSION "1.2.2"
 !define APP_EXE "DhikrCapsule.exe"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Dhikr Capsule WPF"
 !define PRODUCT_KEY "Software\Dhikr Capsule WPF"
@@ -13,7 +13,7 @@ InstallDirRegKey HKCU "${PRODUCT_KEY}" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 
-VIProductVersion "1.2.1.0"
+VIProductVersion "1.2.2.0"
 VIAddVersionKey "ProductName" "Dhikr Capsule for Windows"
 VIAddVersionKey "CompanyName" "Dhikr Capsule"
 VIAddVersionKey "LegalCopyright" "Copyright 2026 Dhikr Capsule"
@@ -50,6 +50,8 @@ LangString FINISH_RUN 1033 "Launch Dhikr Capsule"
 LangString FINISH_RUN 1025 "تشغيل كبسولة الذكر"
 LangString SECTION_MAIN 1033 "Dhikr Capsule"
 LangString SECTION_MAIN 1025 "كبسولة الذكر"
+LangString CLOSE_APP 1033 "Dhikr Capsule is still running. Close it from the taskbar, then choose Retry. Choosing Cancel keeps the old copy running until you restart."
+LangString CLOSE_APP 1025 "كبسولة الذكر ما زالت تعمل. أغلقها من شريط المهام ثم اضغط «إعادة المحاولة». اختيار «إلغاء» يبقي النسخة القديمة تعمل حتى تعيد تشغيل الجهاز."
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
@@ -62,13 +64,26 @@ LangString SECTION_MAIN 1025 "كبسولة الذكر"
 
 Section "$(SECTION_MAIN)" SEC_MAIN
   SetShellVarContext current
-  ; Close a running capsule so an in-place upgrade never fails on a locked exe.
-  ; The in-app updater exits before launching setup; this covers manual upgrades.
-  nsExec::ExecToStack 'taskkill /F /IM ${APP_EXE}'
-  Pop $0
-  Pop $1
-  Sleep 800
+  ; Close every running copy of the capsule before copying, whatever its exe is named.
+  ; The broken 1.1.0/1.2.0 builds keep running with no window, so matching by install
+  ; path catches them where "taskkill /IM" could miss. ~15 s of retries, then ask.
+  kill_loop:
+    nsExec::ExecToStack 'powershell -NoProfile -ExecutionPolicy Bypass -Command "1..20 | %% { $$alive = Get-Process | Where-Object { $$_.Path -like \"$INSTDIR\*\" }; if (-not $$alive) { exit 0 }; $$alive | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 700 }; exit 1"'
+    Pop $0
+    Pop $1
+    IntCmp $0 0 app_closed
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(CLOSE_APP)" /SD IDRETRY IDRETRY kill_loop
+  app_closed:
   SetOutPath "$INSTDIR"
+  ; A running exe can always be renamed even when it cannot be overwritten, so moving
+  ; any leftover aside guarantees the fresh copy lands even if a process survived.
+  IfFileExists "$INSTDIR\${APP_EXE}" 0 copy_files
+    Delete /REBOOTOK "$INSTDIR\${APP_EXE}.old"
+    ClearErrors
+    Rename "$INSTDIR\${APP_EXE}" "$INSTDIR\${APP_EXE}.old"
+    IfErrors copy_files
+    Delete /REBOOTOK "$INSTDIR\${APP_EXE}.old"
+  copy_files:
   File "package\publish\win-x64\${APP_EXE}"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 

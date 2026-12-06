@@ -11,6 +11,8 @@ public sealed class WidgetSettings
     public string Language { get; set; } = "en";
     public bool GentleCursorNudge { get; set; } = true;
     public bool AutoCheckUpdates { get; set; } = true;
+    /// <summary>desktop (default), dock, or topmost; see DhikrCapsule.Core.DisplayModes.</summary>
+    public string DisplayMode { get; set; } = "desktop";
 }
 
 public static class SettingsStore

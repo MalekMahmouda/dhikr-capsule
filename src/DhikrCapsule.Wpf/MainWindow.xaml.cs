@@ -53,6 +53,8 @@ public partial class MainWindow : Window
     private string _nagPrayer = string.Empty;
     private int _nagAttempt;
     private string _markedNext = string.Empty;
+    private HashSet<string> _prayerLog = new(StringComparer.Ordinal);
+    private DateTime _lastTick = DateTime.MinValue;
     private DateTime _lastUpdateCheck = DateTime.MinValue;
     private UpdateInfo? _availableUpdate;
     private CapsuleState _state = CapsuleState.Calm;
@@ -103,8 +105,26 @@ public partial class MainWindow : Window
         RefreshPrayerData(DateTime.Now, markPastCheckIns: true);
         UpdateClockAndPrayer(DateTime.Now);
         BuildContextMenu();
+        _prayerLog = PrayerLogStore.Load();
+        RefreshStreak();
         _clockTimer.Start();
         StartMascotLife();
+        if (!_settings.Welcomed)
+        {
+            // First run: a short welcome instead of silence, shown once ever.
+            _settings.Welcomed = true;
+            SettingsStore.Save(_settings);
+            ShowBubble(_settings.Language == "ar" ? "أهلًا بك في كبسولة الذكر 🌙" : "Welcome to Dhikr Capsule 🌙", 9, isNag: false);
+            var hello = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+            hello.Tick += (_, _) =>
+            {
+                hello.Stop();
+                ShowBubble(_settings.Language == "ar"
+                    ? "مرّر أو انقر لعرض المواقيت · زرّ أيمن للقائمة"
+                    : "Hover or click for prayer times · right-click for the menu", 9, isNag: false);
+            };
+            hello.Start();
+        }
 
         // One quiet update check shortly after launch; a daily recheck runs from the clock timer.
         var startupCheck = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
@@ -119,6 +139,21 @@ public partial class MainWindow : Window
     private void ClockTimer_Tick(object? sender, EventArgs e)
     {
         var now = DateTime.Now;
+        if (_lastTick != DateTime.MinValue && _settings.SoundAtPrayer)
+        {
+            foreach (var prayer in _today)
+            {
+                if (_lastTick < prayer.LocalTime && now >= prayer.LocalTime && _settings.AlertsEnabledFor(prayer.Name))
+                {
+                    System.Media.SystemSounds.Asterisk.Play();
+                    ShowBubble(_settings.Language == "ar"
+                        ? $"حان الآن وقت صلاة {PrayerLabel(prayer.Name)} 🕌"
+                        : $"{PrayerLabel(prayer.Name)} time has arrived 🕌", 12, isNag: false);
+                    break;
+                }
+            }
+        }
+        _lastTick = now;
         if (now.Date != _currentDate)
             RefreshPrayerData(now, markPastCheckIns: false);
 
@@ -141,7 +176,8 @@ public partial class MainWindow : Window
             var key = CheckInKey(now.Date, prayer.Name);
             if (_seenCheckIns.Contains(key) || now < prayer.LocalTime.AddMinutes(20)) continue;
             _seenCheckIns.Add(key);
-            ShowPrayerPrompt(prayer.Name, key, _attempts.GetValueOrDefault(key) + 1);
+            if (_settings.AlertsEnabledFor(prayer.Name))
+                ShowPrayerPrompt(prayer.Name, key, _attempts.GetValueOrDefault(key) + 1);
             break;
         }
 
@@ -222,7 +258,8 @@ public partial class MainWindow : Window
     }
 
     private bool IsNextPrayerSoon(DateTime now) =>
-        _nextPrayer is not null && _nextPrayer.LocalTime > now && (_nextPrayer.LocalTime - now) <= TimeSpan.FromMinutes(15);
+        _nextPrayer is not null && _nextPrayer.LocalTime > now
+        && (_nextPrayer.LocalTime - now) <= TimeSpan.FromMinutes(Math.Clamp(_settings.NotifyBeforeMinutes, 5, 60));
 
     private void ApplyLocalization()
     {
@@ -234,6 +271,8 @@ public partial class MainWindow : Window
         ExitButton.ToolTip = arabic ? "إغلاق كبسولة الذكر" : "Exit Dhikr Capsule";
         LocationText.Text = _settings.City;
         MethodText.Text = arabic ? "أم القرى · العصر شافعي" : "Umm al-Qura · Shafi'i Asr";
+        RefreshQibla();
+        RefreshStreak();
         for (var i = 0; i < _prayerRows.Count; i++)
         {
             var row = _prayerRows[i];
@@ -316,6 +355,7 @@ public partial class MainWindow : Window
 
     private void Blink()
     {
+        if (!MotionAllowed) return;
         if (BlinkRandom.Next(100) < 42) return;
         var close = new DoubleAnimation(0.12, TimeSpan.FromMilliseconds(95)) { AutoReverse = true };
         LeftEyeScale.BeginAnimation(ScaleTransform.ScaleYProperty, close);
@@ -324,6 +364,7 @@ public partial class MainWindow : Window
 
     private void ShakeCapsule()
     {
+        if (!MotionAllowed) return;
         var shake = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(620) };
         shake.KeyFrames.Add(new EasingDoubleKeyFrame(-5, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(90))));
         shake.KeyFrames.Add(new EasingDoubleKeyFrame(5, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(200))));
@@ -416,14 +457,54 @@ public partial class MainWindow : Window
         if (IsDockMode) HideDock(animate: true);
     }
 
+    private bool MotionAllowed => !_settings.ReduceMotion && ClientAreaAnimationEnabled;
+
+    private static bool ClientAreaAnimationEnabled
+    {
+        get
+        {
+            try
+            {
+                const uint SpiGetClientAreaAnimation = 0x1042;
+                SystemParametersInfo(SpiGetClientAreaAnimation, 0, out bool enabled, 0);
+                return enabled;
+            }
+            catch { return true; }
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SystemParametersInfo(uint action, uint param, out bool value, uint winIni);
+
+    private void RefreshStreak()
+    {
+        var streak = PrayerLogStore.CurrentStreak(_prayerLog, DateTime.Today);
+        StreakText.Text = streak <= 0
+            ? string.Empty
+            : _settings.Language == "ar" ? $"🔥 سلسلة {streak} يوم" : $"🔥 {streak}-day streak";
+        StreakText.Visibility = streak <= 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void RefreshQibla()
+    {
+        var bearing = Qibla.BearingFrom(_settings.Latitude, _settings.Longitude);
+        QiblaArrow.RenderTransform = new RotateTransform(Math.Round(bearing));
+        QiblaText.Text = _settings.Language == "ar"
+            ? $"القبلة {Math.Round(bearing)}°"
+            : $"Qibla {Math.Round(bearing)}°";
+    }
+
     private void StartMascotLife()
     {
-        var bob = new DoubleAnimation(0, -2.6, TimeSpan.FromSeconds(1.9))
+        if (MotionAllowed)
         {
-            AutoReverse = true,
-            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
-        };
-        MascotBob.BeginAnimation(TranslateTransform.YProperty, bob);
+            var bob = new DoubleAnimation(0, -2.6, TimeSpan.FromSeconds(1.9))
+            {
+                AutoReverse = true,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+            };
+            MascotBob.BeginAnimation(TranslateTransform.YProperty, bob);
+        }
         _dhikrTimer.Start();
     }
 
@@ -643,6 +724,7 @@ public partial class MainWindow : Window
             {
                 _settings = updated;
                 SettingsStore.Save(_settings);
+                ThemeService.Apply(updated.Theme);
                 ApplyLocalization();
                 RefreshPrayerData(DateTime.Now, markPastCheckIns: false);
                 UpdateClockAndPrayer(DateTime.Now);
@@ -677,6 +759,9 @@ public partial class MainWindow : Window
             if (dialog.Prayed == true)
             {
                 _attempts.Remove(key);
+                _prayerLog.Add(key);
+                PrayerLogStore.Save(_prayerLog);
+                RefreshStreak();
                 _nagKey = null;
                 _stateHint = string.Empty;
                 if (_state == CapsuleState.Angry) ApplyState(IsNextPrayerSoon(DateTime.Now) ? CapsuleState.Alert : CapsuleState.Calm, false);

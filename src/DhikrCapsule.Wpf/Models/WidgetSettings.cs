@@ -17,6 +17,42 @@ public sealed class WidgetSettings
     /// <summary>Where the user dragged the capsule; null means the default top-center spot.</summary>
     public double? PositionLeft { get; set; }
     public double? PositionTop { get; set; }
+    /// <summary>dark (default), light, or system (follows Windows app theme).</summary>
+    public string Theme { get; set; } = "dark";
+    /// <summary>When true, mascot motion, bubbles and shakes calm down (also follows Windows reduced motion).</summary>
+    public bool ReduceMotion { get; set; }
+    /// <summary>Minutes before a prayer when the capsule switches to its alert state.</summary>
+    public int NotifyBeforeMinutes { get; set; } = 15;
+    /// <summary>Play a short chime when a prayer check-in appears.</summary>
+    public bool SoundAtPrayer { get; set; }
+    public bool AlertFajr { get; set; } = true;
+    public bool AlertDhuhr { get; set; } = true;
+    public bool AlertAsr { get; set; } = true;
+    public bool AlertMaghrib { get; set; } = true;
+    public bool AlertIsha { get; set; } = true;
+    /// <summary>False until the first-run welcome has been shown once.</summary>
+    public bool Welcomed { get; set; }
+
+    public bool AlertsEnabledFor(string prayer) => prayer switch
+    {
+        "Fajr" => AlertFajr,
+        "Dhuhr" => AlertDhuhr,
+        "Asr" => AlertAsr,
+        "Maghrib" => AlertMaghrib,
+        "Isha" => AlertIsha,
+        _ => true,
+    };
+}
+
+public static class CapsuleTheme
+{
+    public const string Dark = "dark";
+    public const string Light = "light";
+    public const string System = "system";
+
+    public static string Normalize(string? value) =>
+        string.Equals(value, Light, StringComparison.OrdinalIgnoreCase) ? Light :
+        string.Equals(value, System, StringComparison.OrdinalIgnoreCase) ? System : Dark;
 }
 
 public static class SettingsStore

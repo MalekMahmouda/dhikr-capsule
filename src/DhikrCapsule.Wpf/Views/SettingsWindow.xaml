@@ -1,7 +1,7 @@
 <Window x:Class="DhikrCapsule.Wpf.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Dhikr Capsule settings" Width="390" Height="600" ResizeMode="NoResize"
+        Title="Dhikr Capsule settings" Width="390" Height="630" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" Background="#FF0A0D0B" Foreground="#FFF1F0E8"
         FontFamily="Segoe UI" WindowStyle="SingleBorderWindow" ShowInTaskbar="False">
   <Window.Resources>
@@ -47,6 +47,7 @@
         <ComboBoxItem Content="As a dock (hides at the top edge)" Tag="dock" />
         <ComboBoxItem Content="Above all windows" Tag="topmost" />
       </ComboBox>
+      <CheckBox x:Name="Clock24Box" Foreground="#FFC8D0CA" Content="24-hour clock" FontSize="11" Margin="0,2,0,8" />
       <CheckBox x:Name="CursorNudgeBox" Foreground="#FFC8D0CA" Content="Gentle cursor nudge after a second “Not yet”" FontSize="11" Margin="0,2,0,8" />
       <Border Background="#FF101512" BorderBrush="#FF26372F" BorderThickness="1" CornerRadius="9" Padding="10" Margin="0,0,0,8">
         <StackPanel>

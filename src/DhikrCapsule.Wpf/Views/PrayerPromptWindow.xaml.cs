@@ -19,6 +19,15 @@ public partial class PrayerPromptWindow : Window
             : $"Have you prayed {prayerName}?";
         NotYetButton.Content = arabic ? "ليس بعد" : "Not yet";
         PrayedButton.Content = arabic ? "نعم، صليت" : "Yes, I prayed";
+        if (attempt >= 3)
+        {
+            PromptTitle.Text = arabic ? "🕌 الصلاة ما زالت تنتظر!" : "🕌 Prayer is still waiting!";
+            PromptTitle.FontSize = 20;
+            PromptTitle.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF5, 0xB2, 0x5F));
+            PromptText.Text = arabic
+                ? $"لم تصلِّ {ArabicPrayerName(prayerName)} بعد — هذا آخر تذكير (بلطف… تقريبًا)."
+                : $"You still haven't prayed {prayerName}. Final reminder, mostly gentle.";
+        }
     }
 
     private static string ArabicPrayerName(string name) => name switch

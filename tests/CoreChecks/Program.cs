@@ -48,7 +48,15 @@ if (UpdateVersion.IsNewer("not-a-version", new Version(1, 0, 0))) throw new Exce
 if (!UpdateVersion.IsNewer("v1.1", new Version(1, 0, 0)) || UpdateVersion.IsNewer("v1.1", new Version(1, 1, 0)))
     throw new Exception("Two-part tags must normalize against four-part assembly versions.");
 
+// DisplayModes: the window placement setting normalizes to a known mode.
+if (DisplayModes.Normalize("dock") != DisplayModes.Dock) throw new Exception("dock must stay dock.");
+if (DisplayModes.Normalize("TOPMOST") != DisplayModes.Topmost) throw new Exception("Casing must not matter.");
+if (DisplayModes.Normalize(null) != DisplayModes.Desktop) throw new Exception("Missing setting must default to desktop.");
+if (DisplayModes.Normalize("garbage") != DisplayModes.Desktop) throw new Exception("Unknown modes must fall back to desktop.");
+if (DisplayModes.Normalize("topmost") == DisplayModes.Desktop) throw new Exception("topmost must not collapse into desktop.");
+
 Console.WriteLine("PASS: update-version parsing and comparison verified.");
+Console.WriteLine("PASS: display-mode normalization verified.");
 Console.WriteLine($"Sunrise check: Riyadh sunrise {sunrise:HH:mm}");
 Console.WriteLine("PASS: Riyadh prayer ranges, strict order, 90-minute Isha, coordinate bounds, and DST-aware New York sunset verified.");
 Console.WriteLine(string.Join(" | ", times.Select(t => $"{t.Name} {t.LocalTime:HH:mm}")));
